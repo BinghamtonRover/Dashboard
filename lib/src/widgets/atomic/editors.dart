@@ -102,6 +102,47 @@ class NumberEditor extends ReusableReactiveWidget<NumberBuilder> {
   );
 }
 
+/// A widget to edit free-form text, backed by [TextBuilder].
+class TextEditor extends ReusableReactiveWidget<TextBuilder<String>> {
+  /// The value this text represents.
+  final String name;
+
+  /// Shows extra details.
+  final String? subtitle;
+
+  /// The amount of space to allocate to the title.
+  final int titleFlex;
+
+  /// Creates a widget to modify text.
+  const TextEditor({
+    required TextBuilder<String> model,
+    required this.name,
+    this.subtitle,
+    this.titleFlex = 4,
+  }) : super(model);
+
+  @override
+  Widget build(BuildContext context, TextBuilder<String> model) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Expanded(
+        flex: titleFlex,
+        child: subtitle == null
+            ? ListTile(title: Text(name))
+            : ListTile(title: Text(name), subtitle: Text(subtitle!)),
+      ),
+      const Spacer(),
+      Expanded(
+        child: TextField(
+          onChanged: model.update,
+          decoration: InputDecoration(errorText: model.error),
+          controller: model.controller,
+        ),
+      ),
+    ],
+  );
+}
+
 /// A widget to choose a single value from a dropdown.
 class DropdownEditor<T> extends StatelessWidget {
   /// The name to show when editing these settings.

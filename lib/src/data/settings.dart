@@ -629,6 +629,81 @@ class DashboardSettings {
   };
 }
 
+/// Settings for talking to the AI assistant.
+///
+/// Speech recognition and speech synthesis both use the OpenAI-compatible
+/// endpoints of a local `mlx-audio` server. That server runs NVIDIA Parakeet
+/// for transcription and Qwen3-TTS for the assistant's voice.
+class SpeechSettings {
+  /// The default address of the local speech server.
+  static const String defaultServerUrl = "http://127.0.0.1:8000";
+
+  /// The default Parakeet model served by mlx-audio.
+  static const String defaultTranscriptionModel =
+      "mlx-community/parakeet-tdt-0.6b-v3";
+
+  /// The default Qwen3-TTS model served by mlx-audio.
+  static const String defaultSpeechModel =
+      "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit";
+
+  /// The default Qwen3-TTS voice.
+  static const String defaultVoice = "Vivian";
+
+  /// Whether the assistant should listen for the wake word when it opens.
+  final bool enabled;
+
+  /// Whether the assistant should read its replies aloud.
+  final bool speakReplies;
+
+  /// The phrase that starts a spoken command.
+  final String wakeWord;
+
+  /// The address of the mlx-audio speech server.
+  final String serverUrl;
+
+  /// The Parakeet model used to transcribe speech.
+  final String transcriptionModel;
+
+  /// The Qwen3-TTS model used to speak replies.
+  final String speechModel;
+
+  /// The Qwen3-TTS voice used to speak replies.
+  final String voice;
+
+  /// A const constructor.
+  const SpeechSettings({
+    required this.enabled,
+    required this.speakReplies,
+    required this.wakeWord,
+    required this.serverUrl,
+    required this.transcriptionModel,
+    required this.speechModel,
+    required this.voice,
+  });
+
+  /// Parses speech settings from JSON, filling in the local defaults.
+  SpeechSettings.fromJson(Json? json) :
+    enabled = json?["enabled"] ?? true,
+    speakReplies = json?["speakReplies"] ?? true,
+    wakeWord = json?["wakeWord"] ?? "hey burt",
+    serverUrl = json?["serverUrl"] ?? defaultServerUrl,
+    transcriptionModel =
+        json?["transcriptionModel"] ?? defaultTranscriptionModel,
+    speechModel = json?["speechModel"] ?? defaultSpeechModel,
+    voice = json?["voice"] ?? defaultVoice;
+
+  /// Serializes these settings to JSON.
+  Json toJson() => {
+    "enabled": enabled,
+    "speakReplies": speakReplies,
+    "wakeWord": wakeWord,
+    "serverUrl": serverUrl,
+    "transcriptionModel": transcriptionModel,
+    "speechModel": speechModel,
+    "voice": voice,
+  };
+}
+
 /// Contains the settings for running the dashboard and the rover.
 class Settings {
   /// Settings for the network, like IP addresses and ports.
@@ -651,6 +726,9 @@ class Settings {
   /// Settings related to the dashboard itself.
   final DashboardSettings dashboard;
 
+  /// Settings for the assistant's voice interface.
+  final SpeechSettings speech;
+
   /// A const constructor.
   const Settings({
     required this.network,
@@ -659,6 +737,7 @@ class Settings {
     required this.science,
     required this.arm,
     required this.dashboard,
+    required this.speech,
   });
 
   /// Initialize settings from Json.
@@ -668,7 +747,8 @@ class Settings {
     easterEggs = EasterEggsSettings.fromJson(json["easterEggs"]),
     science = ScienceSettings.fromJson(json["science"]),
     arm = ArmSettings.fromJson(json["arm"]),
-    dashboard = DashboardSettings.fromJson(json["dashboard"]);
+    dashboard = DashboardSettings.fromJson(json["dashboard"]),
+    speech = SpeechSettings.fromJson(json["speech"]);
 
   /// Converts the data from the settings instance to Json.
   Json toJson() => {
@@ -678,5 +758,6 @@ class Settings {
     "science": science.toJson(),
     "arm": arm.toJson(),
     "dashboard": dashboard.toJson(),
+    "speech": speech.toJson(),
   };
 }

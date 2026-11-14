@@ -60,10 +60,32 @@ abstract class TextBuilder<T> extends ValueBuilder<T> {
 	/// Perform validation here and set [error] accordingly. You do not have to set [value] in this
 	/// function -- for example, if the user entered an invalid input.
 	void update(String input);
+}/// A [TextBuilder] for free-form text settings.
+///
+/// The optional [validate] callback returns an error message, or `null` when
+/// the input is acceptable.
+class StringBuilder extends TextBuilder<String> {
+	/// Creates a text builder with an optional validator.
+	StringBuilder(super.value, {this.validate});
+
+	/// Checks the user's input before it is saved.
+	final String? Function(String input)? validate;
+
+	@override
+	void update(String input) {
+		final trimmed = input.trim();
+		if (trimmed.isEmpty) {
+			error = "Must not be blank";
+		} else {
+			error = validate?.call(trimmed);
+		}
+		if (error == null) value = trimmed;
+		notifyListeners();
+	}
 }
 
 /// A specialized [TextBuilder] to handle numeric inputs.
-/// 
+///
 /// [T] can be either [int] or [double], and the UI will validate that.
 class NumberBuilder<T extends num> extends TextBuilder<T> {
 	/// Whether this builder is modifying a decimal number.

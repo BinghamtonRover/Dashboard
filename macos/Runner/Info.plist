@@ -30,5 +30,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Listen for the “hey burt” wake word so you can talk to the AI assistant.</string>
 </dict>
 </plist>

@@ -14,7 +14,7 @@ dependencies:
     git:
       url: https://github.com/BinghamtonRover/Rover-Code.git
       path: burt_network
-      ref: update_protobuf_motordata
+      ref: CubeMars-Arm-Dashboard
   file_picker: ^8.0.0+1
   fl_chart: ^0.69.0
   flutter_libserialport: ^0.6.0
@@ -32,6 +32,7 @@ dependencies:
   archive: ^4.0.7
   image: ^4.5.4
   http: ^1.6.0
+  record: ^6.2.1
 
 # Prefer to use `flutter pub add --dev packageName` rather than modify this section by hand.
 dev_dependencies:

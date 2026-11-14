@@ -4,3 +4,4 @@
 library ai_service;
 
 export "ai/ollama.dart";
+export "ai/speech.dart";

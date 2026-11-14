@@ -6,8 +6,7 @@ import "package:burt_network/protobuf.dart";
 
 /// The motors the CubeMars arm reports feedback for.
 ///
-/// The tag is the field number of that motor's `ArmMotorData` in `ArmData`,
-/// as defined by `arm.proto` on the Protobuf repo's `Arm-Data-Add` branch.
+/// Each value maps to one `ArmMotorData` field in `ArmData`.
 enum ArmMotor {
   /// The swivel motor, an AKH70-48.
   swivel(19, "Swivel"),
@@ -37,6 +36,39 @@ enum ArmMotor {
 
   /// A human-readable name for this motor.
   final String label;
+
+  /// Reads this motor's feedback from [data], if the arm sent it.
+  ArmMotorData? readFrom(ArmData data) => switch (this) {
+    ArmMotor.swivel => data.hasBaseMotor() ? data.baseMotor : null,
+    ArmMotor.shoulder => data.hasShoulderMotor() ? data.shoulderMotor : null,
+    ArmMotor.elbow => data.hasElbowMotor() ? data.elbowMotor : null,
+    ArmMotor.roll => data.hasRollMotor() ? data.rollMotor : null,
+    ArmMotor.wristRoll =>
+      data.hasLeftDiffMotor() ? data.leftDiffMotor : null,
+    ArmMotor.wristPitch =>
+      data.hasRightDiffMotor() ? data.rightDiffMotor : null,
+    ArmMotor.pinch => data.hasPinchMotor() ? data.pinchMotor : null,
+  };
+
+  /// Removes this motor's feedback from [data].
+  void clearFrom(ArmData data) {
+    switch (this) {
+      case ArmMotor.swivel:
+        data.clearBaseMotor();
+      case ArmMotor.shoulder:
+        data.clearShoulderMotor();
+      case ArmMotor.elbow:
+        data.clearElbowMotor();
+      case ArmMotor.roll:
+        data.clearRollMotor();
+      case ArmMotor.wristRoll:
+        data.clearLeftDiffMotor();
+      case ArmMotor.wristPitch:
+        data.clearRightDiffMotor();
+      case ArmMotor.pinch:
+        data.clearPinchMotor();
+    }
+  }
 }
 
 /// The faults a CubeMars motor can report.
@@ -77,9 +109,7 @@ enum ArmMotorFault {
 
 /// The feedback one CubeMars motor reports.
 ///
-/// This mirrors `ArmMotorData` in `arm.proto`. The generated `ArmData` this
-/// app builds against stops at field 18, so these packets arrive in its
-/// unknown fields and are decoded here.
+/// This mirrors `ArmMotorData` in `arm.proto`.
 class ArmMotorTelemetry {
   /// Creates motor feedback.
   const ArmMotorTelemetry({
@@ -165,16 +195,15 @@ class ArmTelemetry {
   factory ArmTelemetry.fromArmData(ArmData data) {
     final motors = <ArmMotor, ArmMotorTelemetry>{};
     for (final motor in ArmMotor.values) {
-      final payloads = data.unknownFields.getField(motor.tag)?.lengthDelimited;
-      if (payloads == null || payloads.isEmpty) continue;
-      try {
-        // A repeated field is merged, so the last copy is the latest one.
-        motors[motor] = ArmMotorTelemetry.fromBuffer(payloads.last);
-      } on InvalidProtocolBufferException {
-        // A malformed packet should not take down the dashboard; skip it and
-        // wait for the next one.
-        continue;
-      }
+      final motorData = motor.readFrom(data);
+      if (motorData == null) continue;
+      motors[motor] = ArmMotorTelemetry(
+        speed: motorData.speed,
+        current: motorData.current,
+        temperature: motorData.temperature,
+        fault: ArmMotorFault.fromValue(motorData.error.value),
+        position: motorData.position,
+      );
     }
     return ArmTelemetry(motors);
   }
@@ -196,12 +225,11 @@ class ArmTelemetry {
 
   /// Removes the CubeMars fields from [data], after they were decoded.
   ///
-  /// The generated [ArmData] treats them as unknown fields and keeps every
-  /// copy it is merged with, so without this the metrics would accumulate a
-  /// copy of each packet forever.
+  /// The metrics keep the merged packet around for the legacy telemetry, so
+  /// this prevents the CubeMars fields from being counted twice.
   void clearFrom(ArmData data) {
     for (final motor in ArmMotor.values) {
-      data.unknownFields.clearField(motor.tag);
+      motor.clearFrom(data);
     }
   }
 }

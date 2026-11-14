@@ -8,8 +8,8 @@ class ArmMetrics extends Metrics<ArmData> {
 
   /// The latest CubeMars feedback, decoded from the arm's packets.
   ///
-  /// The generated [ArmData] this app builds against predates the CubeMars
-  /// fields, so they are pulled out of each packet before it is merged.
+  /// The fields are copied out of each packet before it is merged so the
+  /// legacy motor readouts and the CubeMars telemetry stay separate.
   ArmTelemetry telemetry = const ArmTelemetry.empty();
 
   @override
@@ -17,8 +17,8 @@ class ArmMetrics extends Metrics<ArmData> {
     final cubeMars = ArmTelemetry.fromArmData(value);
     if (cubeMars.isNotEmpty) telemetry = cubeMars;
     super.update(value);
-    // The merged [data] keeps a copy of every packet's unknown fields, so drop
-    // the CubeMars ones now that [telemetry] holds the latest values.
+    // Drop the CubeMars fields now that [telemetry] holds the latest values,
+    // so the merged packet does not keep a second copy of them.
     cubeMars.clearFrom(data);
   }
 

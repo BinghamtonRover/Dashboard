@@ -54,7 +54,7 @@ class SettingsPage extends ReactiveWidget<SettingsBuilder> {
       width: 700,
       height: 500,
       child: DefaultTabController(
-        length: 7,
+        length: 8,
         child: Column(
           children: [
             const TabBar(
@@ -70,6 +70,7 @@ class SettingsPage extends ReactiveWidget<SettingsBuilder> {
                 Tab(icon: Icon(Icons.science), text: "Science"),
                 Tab(icon: Icon(Icons.dashboard), text: "Dashboard"),
                 Tab(icon: Icon(Icons.celebration), text: "Easter Eggs"),
+                Tab(icon: Icon(Icons.record_voice_over), text: "Voice"),
                 Tab(icon: Icon(Icons.more_horiz), text: "Misc"),
               ],
             ),
@@ -82,6 +83,7 @@ class SettingsPage extends ReactiveWidget<SettingsBuilder> {
                   _science(model),
                   _dashboard(context, model),
                   _easterEggs(model),
+                  _speech(model),
                   _misc(context),
                 ],
               ),
@@ -402,6 +404,68 @@ class SettingsPage extends ReactiveWidget<SettingsBuilder> {
             title: const Text("DVD Logo Animation in Screensaver"),
             value: model.easterEggs.dvdLogoAnimation,
             onChanged: model.easterEggs.updateDvdLogoAnimation,
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _speech(SettingsBuilder model) => ListView(
+    padding: const EdgeInsets.all(12),
+    children: [
+      ValueEditor<SpeechSettings>(
+        name: "Voice assistant",
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Text(
+              "Speech runs on a local mlx-audio server. Start it with "
+              "`mlx_audio.server --host 127.0.0.1 --port 8000`; the first "
+              "request downloads the Parakeet and Qwen3-TTS models. Say the "
+              "wake word followed by a request, such as \"hey burt, show the "
+              "map\". See docs/speech.md for setup details.",
+            ),
+          ),
+          SwitchListTile(
+            title: const Text("Listen for the wake word"),
+            subtitle: const Text(
+              "Opens the microphone when the AI assistant page starts",
+            ),
+            value: model.speech.enabled,
+            onChanged: model.speech.updateEnabled,
+          ),
+          SwitchListTile(
+            title: const Text("Speak replies with Qwen TTS"),
+            subtitle: const Text(
+              "Reads each assistant reply aloud using the configured voice",
+            ),
+            value: model.speech.speakReplies,
+            onChanged: model.speech.updateSpeakReplies,
+          ),
+          TextEditor(
+            name: "Wake word",
+            subtitle: "The phrase that starts a spoken request",
+            model: model.speech.wakeWord,
+          ),
+          TextEditor(
+            name: "Speech server URL",
+            subtitle: "The local mlx-audio server",
+            model: model.speech.serverUrl,
+          ),
+          TextEditor(
+            name: "Parakeet model",
+            subtitle: "The NVIDIA ASR model used for transcription",
+            model: model.speech.transcriptionModel,
+          ),
+          TextEditor(
+            name: "Qwen TTS model",
+            subtitle: "The model used to speak the assistant's replies",
+            model: model.speech.speechModel,
+          ),
+          TextEditor(
+            name: "Qwen voice",
+            subtitle: "A built-in Qwen3-TTS voice, such as Vivian or Ryan",
+            model: model.speech.voice,
           ),
         ],
       ),

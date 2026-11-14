@@ -228,12 +228,12 @@ void main() {
 
   test("saved arm settings preserve speed and acceleration", () {
     final original = ArmSettings.fromJson({
-      "speedErpm": 200,
-      "accelerationErpmPerSecond": 300,
+      "shoulderSpeedErpm": 200,
+      "shoulderAccelerationErpm": 300,
     });
     final decoded = ArmSettings.fromJson(original.toJson());
-    expect(decoded.speedErpm, 200);
-    expect(decoded.accelerationErpmPerSecond, 300);
-    expect(ArmSettings.fromJson(null).speedErpm, 100);
+    expect(decoded.shoulderSpeedErpm, 200);
+    expect(decoded.shoulderAccelerationErpm, 300);
+    expect(ArmSettings.fromJson(null).shoulderSpeedErpm, 7700);
   });
 }

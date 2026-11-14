@@ -7,7 +7,9 @@ import 'package:burt_network/protobuf.dart';
 import 'package:rover_dashboard/data.dart';
 import 'package:rover_dashboard/models.dart';
 import 'package:rover_dashboard/pages.dart';
+import 'package:rover_dashboard/src/models/view/voice.dart';
 import 'package:rover_dashboard/src/services/ai/ollama.dart';
+import 'package:rover_dashboard/src/services/ai/speech.dart';
 
 /// The AI assistant model.
 ///
@@ -16,6 +18,9 @@ import 'package:rover_dashboard/src/services/ai/ollama.dart';
 class AiAssistantModel with ChangeNotifier {
   /// The Ollama service for communicating with the AI.
   late final OllamaService _ollama;
+
+  /// The microphone, wake-word detector, and Qwen TTS player.
+  VoiceController? _voice;
 
   /// The current conversation messages.
   final List<AiMessage> _messages = [];
@@ -52,6 +57,30 @@ class AiAssistantModel with ChangeNotifier {
 
   /// The current model name.
   String get modelName => _modelName;
+
+  /// Whether the microphone is currently open.
+  bool get voiceActive => _voice?.isRunning ?? false;
+
+  /// Whether the speech server and microphone are being opened.
+  bool get voiceStarting => _voice?.status == VoiceStatus.starting;
+
+  /// Whether Qwen TTS is currently reading a reply aloud.
+  bool get voiceSpeaking => _voice?.status == VoiceStatus.speaking;
+
+  /// A short description of what the voice interface is doing.
+  String get voiceStatus => _voice?.statusText ?? "Voice off";
+
+  /// The last speech error, if any.
+  String? get voiceError => _voice?.error;
+
+  /// The last utterance Parakeet transcribed.
+  String get voiceLastTranscript => _voice?.lastTranscript ?? "";
+
+  /// Whether the assistant is waiting for a command after the wake word.
+  bool get voiceAwaitingCommand => _voice?.awaitingCommand ?? false;
+
+  /// The phrase that starts a spoken request.
+  String get voiceWakeWord => models.settings.speech.wakeWord;
 
   /// Pending user confirmations for actions.
   final List<PendingAction> _pendingActions = [];
@@ -337,7 +366,59 @@ class AiAssistantModel with ChangeNotifier {
       const Duration(seconds: 30),
       (_) => _checkOllamaAvailability(),
     );
+    if (models.settings.speech.enabled) {
+      unawaited(startVoice());
+    } else if (models.settings.speech.speakReplies) {
+      // Listening is off, but replies should still be read aloud.
+      _createVoice();
+    }
     await _checkOllamaAvailability();
+  }
+
+  /// Creates the speech controller using the current voice settings.
+  VoiceController _createVoice() {
+    final settings = models.settings.speech;
+    final voice = VoiceController(
+      speech: SpeechService(
+        baseUrl:
+            Uri.tryParse(settings.serverUrl) ??
+            Uri.parse(SpeechSettings.defaultServerUrl),
+        transcriptionModel: settings.transcriptionModel,
+        speechModel: settings.speechModel,
+        voice: settings.voice,
+      ),
+      wakeWord: settings.wakeWord,
+      onCommand: sendMessage,
+    );
+    _voice = voice;
+    voice.addListener(_notify);
+    return voice;
+  }
+
+  /// Opens the microphone and starts listening for the wake word.
+  Future<void> startVoice() async {
+    if (_isDisposed || (_voice?.isRunning ?? false)) return;
+
+    _voice?.removeListener(_notify);
+    _voice?.dispose();
+    final voice = _createVoice();
+    await voice.start();
+    _notify();
+  }
+
+  /// Starts or stops the microphone.
+  ///
+  /// The speech controller stays alive when listening is turned off so Qwen
+  /// can still read replies aloud.
+  Future<void> toggleVoice() async {
+    final voice = _voice;
+    if (voice != null &&
+        (voice.isRunning || voice.status == VoiceStatus.starting)) {
+      await voice.stop();
+      _notify();
+      return;
+    }
+    await startVoice();
   }
 
   /// Checks if Ollama is available.
@@ -352,6 +433,9 @@ class AiAssistantModel with ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _availabilityTimer?.cancel();
+    _voice?.removeListener(_notify);
+    _voice?.dispose();
+    _voice = null;
     _ollama.dispose();
     chatController.dispose();
     scrollController.dispose();
@@ -386,6 +470,7 @@ class AiAssistantModel with ChangeNotifier {
     // Generate response
     _isGenerating = true;
     _notify();
+    String? spokenReply;
 
     try {
       final response = await _ollama.chat(
@@ -404,33 +489,33 @@ class AiAssistantModel with ChangeNotifier {
         final intents = _parseViewIntent(content);
         if (intents.isNotEmpty) {
           final results = await _processToolCalls(intents);
-          _messages.add(AiMessage.assistant(
-            results.map((result) => '• $result').join('\n'),
-            toolCalls: intents,
-          ));
+          final answer = results.map((result) => '• $result').join('\n');
+          _messages.add(AiMessage.assistant(answer, toolCalls: intents));
+          spokenReply = answer;
         } else {
           // Small models sometimes repeat the tool definitions instead of
           // answering. Show a helpful prompt rather than a wall of schema.
+          final answer = _toolSchemaPattern.hasMatch(reply.content)
+              ? 'I could not turn that into a dashboard action. Try naming '
+                    'the page, for example "show the Arm page".'
+              : reply.content;
           _messages.add(
             _toolSchemaPattern.hasMatch(reply.content)
-                ? AiMessage.assistant(
-                    'I could not turn that into a dashboard action. Try naming '
-                    'the page, for example "show the Arm page".',
-                  )
+                ? AiMessage.assistant(answer)
                 : reply,
           );
+          spokenReply = answer;
         }
       } else {
         // Only report what actually ran. Small models often claim success in
         // their prose even when a call was invalid, and some echo the tool
         // schemas back, so the model's text is replaced by real results.
         final results = await _processToolCalls(toolCalls);
-        _messages.add(AiMessage.assistant(
-          results.isEmpty
-              ? 'I could not run that operation.'
-              : results.map((result) => '• $result').join('\n'),
-          toolCalls: toolCalls,
-        ));
+        final answer = results.isEmpty
+            ? 'I could not run that operation.'
+            : results.map((result) => '• $result').join('\n');
+        _messages.add(AiMessage.assistant(answer, toolCalls: toolCalls));
+        spokenReply = answer;
       }
     } on AiServiceException {
       _messages.add(AiMessage.assistant(
@@ -445,6 +530,27 @@ class AiAssistantModel with ChangeNotifier {
     _isGenerating = false;
     _notify();
     await _scrollToBottom();
+    if (spokenReply != null) await _speakReply(spokenReply);
+  }
+
+  /// Reads an assistant reply aloud when Qwen TTS is enabled.
+  Future<void> _speakReply(String text) async {
+    if (_isDisposed || !models.settings.speech.speakReplies) return;
+    final voice = _voice;
+    if (voice == null) return;
+    await voice.speak(_spokenText(text));
+  }
+
+  /// Removes dashboard formatting before text is sent to Qwen TTS.
+  static String _spokenText(String text) {
+    final cleaned = text
+        .replaceAll(RegExp(r"^\s*[•\-*]\s*", multiLine: true), "")
+        .replaceAll(RegExp(r"[*_`#>]"), "")
+        .replaceAll(RegExp(r"https?://\S+"), "")
+        .replaceAll(RegExp(r"\s+"), " ")
+        .trim();
+    if (cleaned.length <= 800) return cleaned;
+    return "${cleaned.substring(0, 800)}...";
   }
 
   /// The tools advertised to the model for operating the rover.

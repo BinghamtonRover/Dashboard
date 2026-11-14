@@ -369,13 +369,71 @@ class AiAssistantPage extends ReactiveWidget<AiAssistantModel> {
         ),
       ),
       child: SafeArea(
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: TextField(
-                controller: model.chatController,
-                decoration: InputDecoration(
-                  hintText: 'Ask the AI assistant...',
+            if (model.voiceActive ||
+                model.voiceStarting ||
+                model.voiceSpeaking ||
+                model.voiceError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      model.voiceError != null
+                          ? Icons.error_outline
+                          : Icons.graphic_eq,
+                      size: 16,
+                      color: model.voiceError != null
+                          ? Colors.redAccent
+                          : context.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        model.voiceStatus,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: model.voiceError != null
+                              ? Colors.redAccent
+                              : context.colorScheme.onSurface.withValues(
+                                  alpha: 0.7,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: model.toggleVoice,
+                  tooltip: model.voiceActive
+                      ? 'Stop listening'
+                      : 'Listen for "${model.voiceWakeWord}"',
+                  icon: Icon(
+                    model.voiceActive || model.voiceStarting
+                        ? Icons.mic
+                        : Icons.mic_off,
+                  ),
+                  color: model.voiceError != null
+                      ? Colors.redAccent
+                      : (model.voiceActive || model.voiceStarting
+                            ? context.colorScheme.primary
+                            : null),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: TextField(
+                    controller: model.chatController,
+                    decoration: InputDecoration(
+                      hintText: model.voiceAwaitingCommand
+                          ? 'Say your command...'
+                          : 'Ask the AI assistant...',
                   hintStyle: TextStyle(
                     color: context.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
@@ -408,34 +466,36 @@ class AiAssistantPage extends ReactiveWidget<AiAssistantModel> {
                 style: context.textTheme.bodyLarge,
                 maxLines: null,
                 textInputAction: TextInputAction.send,
-                onSubmitted: (value) => model.sendMessage(value),
-              ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: model.isGenerating
-                  ? null
-                  : () => model.sendMessage(model.chatController.text),
-              icon: model.isGenerating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.send),
-              label: Text(model.isGenerating ? 'Thinking...' : 'Send'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
+                    onSubmitted: (value) => model.sendMessage(value),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: model.isGenerating
+                      ? null
+                      : () => model.sendMessage(model.chatController.text),
+                  icon: model.isGenerating
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send),
+                  label: Text(model.isGenerating ? 'Thinking...' : 'Send'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

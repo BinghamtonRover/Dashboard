@@ -599,6 +599,88 @@ class DashboardSettingsBuilder extends ValueBuilder<DashboardSettings> {
   }
 }
 
+/// A [ValueBuilder] that modifies a [SpeechSettings].
+class SpeechSettingsBuilder extends ValueBuilder<SpeechSettings> {
+  /// Whether the assistant listens for the wake word when it opens.
+  bool enabled;
+
+  /// Whether the assistant reads its replies aloud.
+  bool speakReplies;
+
+  /// The phrase that starts a spoken command.
+  final StringBuilder wakeWord;
+
+  /// The address of the local mlx-audio server.
+  final StringBuilder serverUrl;
+
+  /// The Parakeet model used for transcription.
+  final StringBuilder transcriptionModel;
+
+  /// The Qwen3-TTS model used for replies.
+  final StringBuilder speechModel;
+
+  /// The Qwen3-TTS voice used for replies.
+  final StringBuilder voice;
+
+  /// Fills in the fields with the given [initial] settings.
+  SpeechSettingsBuilder(SpeechSettings initial)
+      : enabled = initial.enabled,
+        speakReplies = initial.speakReplies,
+        wakeWord = StringBuilder(initial.wakeWord),
+        serverUrl = StringBuilder(
+          initial.serverUrl,
+          validate: (input) {
+            final uri = Uri.tryParse(input);
+            if (uri == null ||
+                !(uri.isScheme("http") || uri.isScheme("https")) ||
+                uri.host.isEmpty) {
+              return "Enter an http:// or https:// URL";
+            }
+            return null;
+          },
+        ),
+        transcriptionModel = StringBuilder(initial.transcriptionModel),
+        speechModel = StringBuilder(initial.speechModel),
+        voice = StringBuilder(initial.voice) {
+    wakeWord.addListener(notifyListeners);
+    serverUrl.addListener(notifyListeners);
+    transcriptionModel.addListener(notifyListeners);
+    speechModel.addListener(notifyListeners);
+    voice.addListener(notifyListeners);
+  }
+
+  @override
+  bool get isValid =>
+      wakeWord.isValid &&
+      serverUrl.isValid &&
+      transcriptionModel.isValid &&
+      speechModel.isValid &&
+      voice.isValid;
+
+  @override
+  SpeechSettings get value => SpeechSettings(
+    enabled: enabled,
+    speakReplies: speakReplies,
+    wakeWord: wakeWord.value,
+    serverUrl: serverUrl.value,
+    transcriptionModel: transcriptionModel.value,
+    speechModel: speechModel.value,
+    voice: voice.value,
+  );
+
+  /// Updates whether the assistant listens when it opens.
+  void updateEnabled(bool input) {  // ignore: avoid_positional_boolean_parameters
+    enabled = input;
+    notifyListeners();
+  }
+
+  /// Updates whether the assistant reads replies aloud.
+  void updateSpeakReplies(bool input) {  // ignore: avoid_positional_boolean_parameters
+    speakReplies = input;
+    notifyListeners();
+  }
+}
+
 /// A [ValueBuilder] that modifies an [EasterEggsSettings].
 class EasterEggsSettingsBuilder extends ValueBuilder<EasterEggsSettings> {
 	/// Whether to show a SEGA intro. See [EasterEggsSettings.segaIntro].
@@ -687,6 +769,9 @@ class SettingsBuilder extends ValueBuilder<Settings> {
 	/// The [EasterEggsSettings] view model.
 	final EasterEggsSettingsBuilder easterEggs;
 
+  /// The [SpeechSettings] view model.
+  final SpeechSettingsBuilder speech;
+
 	/// Whether the page is loading.
 	bool isLoading = false;
 
@@ -697,13 +782,15 @@ class SettingsBuilder extends ValueBuilder<Settings> {
       arm = ArmSettingsBuilder(models.settings.arm),
       science = ScienceSettingsBuilder(models.settings.science),
       dashboard = DashboardSettingsBuilder(models.settings.dashboard),
-      easterEggs = EasterEggsSettingsBuilder(models.settings.easterEggs) {
+      easterEggs = EasterEggsSettingsBuilder(models.settings.easterEggs),
+      speech = SpeechSettingsBuilder(models.settings.speech) {
     network.addListener(notifyListeners);
     baseStation.addListener(notifyListeners);
     arm.addListener(notifyListeners);
     science.addListener(notifyListeners);
     dashboard.addListener(notifyListeners);
     easterEggs.addListener(notifyListeners);
+    speech.addListener(notifyListeners);
   }
 
 	@override
@@ -711,7 +798,8 @@ class SettingsBuilder extends ValueBuilder<Settings> {
 		&& arm.isValid
 		&& science.isValid
     && dashboard.isValid
-    && easterEggs.isValid;
+    && easterEggs.isValid
+    && speech.isValid;
 
 	@override
 	Settings get value => Settings(
@@ -721,6 +809,7 @@ class SettingsBuilder extends ValueBuilder<Settings> {
 		science: science.value,
     dashboard: dashboard.value,
 		easterEggs: easterEggs.value,
+    speech: speech.value,
 	);
 
 	/// Saves the settings to the device.

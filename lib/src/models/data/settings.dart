@@ -25,6 +25,9 @@ class SettingsModel extends Model {
   /// The user's dashboard settings.
   DashboardSettings get dashboard => all.dashboard;
 
+  /// The user's voice assistant settings.
+  SpeechSettings get speech => all.speech;
+
 	@override
 	Future<void> init() async {
 		all = await services.files.readSettings();
