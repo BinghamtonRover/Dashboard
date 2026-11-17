@@ -74,12 +74,37 @@ class SerialModel extends Model {
   /// Sends a message to all connected devices.
   ///
   /// This also ensures that only the correct messages get sent to each device.
+  ///
+  /// The control board only accepts [ControlCommand]s, so drive and relay commands are
+  /// wrapped for it. When a control board is connected it owns drive and relay traffic, so
+  /// those commands are not also sent to a separate drive or relay board.
   void sendMessage(Message message) {
+    final controlConnected = devices.values.any(
+      (device) => device.device == Device.CONTROL_BOARD,
+    );
+    final controlCommand = _wrapForControlBoard(message);
+
     for (final device in devices.values) {
+      if (device.device == Device.CONTROL_BOARD) {
+        if (controlCommand != null) device.sendMessage(controlCommand);
+        continue;
+      }
+      if (controlConnected && controlCommand != null) continue;
       final thisDeviceAccepts = getCommandName(device.device);
-      if (message.messageName != thisDeviceAccepts) return;
+      if (message.messageName != thisDeviceAccepts) continue;
     	device.sendMessage(message);
     }
+  }
+
+  /// Wraps [message] in the [ControlCommand] the control board expects.
+  ///
+  /// Returns null if the control board has no use for this message, which includes every
+  /// command other than drive and relay. A [ControlCommand] is passed through unchanged.
+  ControlCommand? _wrapForControlBoard(Message message) {
+    if (message is DriveCommand) return ControlCommand(drive: message);
+    if (message is RelaysCommand) return ControlCommand(relays: message);
+    if (message is ControlCommand) return message;
+    return null;
   }
 
   /// Either connects or disconnects the device on the given port.
