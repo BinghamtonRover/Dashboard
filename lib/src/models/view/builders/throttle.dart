@@ -16,7 +16,17 @@ class ThrottleBuilder with ChangeNotifier {
   String? errorText;
 
   /// Saves the throttle to the rover. Does not perform a handshake.
-  Future<void> save() async {
+  ///
+  /// Returns false without sending anything when the rover is not connected, so a throttle
+  /// set while the link is down cannot take effect later. Returns true once it is sent.
+  Future<bool> save() async {
+    errorText = null;
+    if (!models.sockets.data.isConnected && !models.serial.hasDevice) {
+      errorText = "The rover is not connected";
+      isLoading = false;
+      notifyListeners();
+      return false;
+    }
     isLoading = true;
     notifyListeners();
     final throttle = controller.value;
@@ -25,5 +35,6 @@ class ThrottleBuilder with ChangeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     isLoading = false;
     notifyListeners();
+    return true;
   }
 }

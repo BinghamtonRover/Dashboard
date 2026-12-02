@@ -13,11 +13,13 @@
 /// in this project, only 3rd party plugins. That way, all other code can import any service.
 library services;
 
+import "src/services/esp32_cameras.dart";
 import "src/services/files.dart";
 import "src/services/gamepad/service.dart";
 import "src/services/service.dart";
 
 export "src/services/socket.dart";
+export "src/services/esp32_cameras.dart";
 export "src/services/files.dart";
 export "src/services/gamepad/gamepad.dart";
 export "src/services/gamepad/service.dart";
@@ -39,6 +41,9 @@ class Services extends Service {
 	/// A service that reads and writes to device files.
 	final files = FilesService();
 
+	/// A service that discovers ESP32 cameras on the local network.
+	final cameras = Esp32CameraDiscoveryService();
+
 	/// The first error that occurred during startup.
 	String? error;
 
@@ -46,12 +51,14 @@ class Services extends Service {
 	Future<void> init() async {
 		await gamepad.init();
 		await files.init();
+		await cameras.init();
 	}
 
 	@override
 	Future<void> dispose() async {
 		await gamepad.dispose();
 		await files.dispose();
+		await cameras.dispose();
 	}
 }
 

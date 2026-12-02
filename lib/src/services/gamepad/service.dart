@@ -28,8 +28,17 @@ class GamepadService extends Service {
   /// Gets a list of currently connected gamepads.
   ///
   /// Returns nothing until SDL has been loaded, since SDL is what reads them.
+  /// Virtual pads are skipped, since only real hardware can be handed to an operator.
   static Iterable<int> getConnectedGamepads() => isSdlLoaded
-    ? SdlGamepad.getConnectedGamepadIds() : [];
+    ? SdlGamepad.getConnectedGamepadIds().where((id) => !isVirtual(id)) : [];
+
+  /// Whether the gamepad at [id] is a virtual pad instead of real hardware.
+  ///
+  /// Steam Input mirrors every physical controller with a "Steam Virtual Gamepad",
+  /// so a running Steam would otherwise offer operators pads that stop working the
+  /// moment Steam closes.
+  static bool isVirtual(int id) =>
+    SdlGamepad.getInfoForGamepadId(id).name?.toLowerCase().contains("virtual") ?? false;
 
   /// A list of gamepads that are currently connected.
   ///

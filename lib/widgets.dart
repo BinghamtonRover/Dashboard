@@ -26,6 +26,7 @@ export "src/widgets/atomic/video_feed.dart";
 
 export "src/widgets/generic/gamepad.dart";
 export "src/widgets/generic/mobile_controls.dart";
+export "src/widgets/generic/camera_frame_view.dart";
 export "src/widgets/generic/reactive_widget.dart";
 export "src/widgets/generic/timer.dart";
 export "src/widgets/generic/page_header.dart";

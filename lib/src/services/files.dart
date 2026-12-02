@@ -47,6 +47,18 @@ class FilesService extends Service {
   /// from the file should be done with [Settings.fromJson].
   File get settingsFile => outputDir / "settings.json";
 
+  /// The file mapping rover camera views to ESP32 cameras, in JSON form.
+  ///
+  /// Keys are [CameraName] names and values are camera IDs, so a mapping
+  /// survives both dashboard restarts and cameras changing IP addresses.
+  File get cameraBindingsFile => outputDir / "camera_bindings.json";
+
+  /// The file holding each camera's display settings, in JSON form.
+  ///
+  /// Keys are camera IDs and values are [Esp32CameraDisplay] maps, so a camera
+  /// mounted sideways stays turned across dashboard restarts.
+  File get cameraDisplayFile => outputDir / "camera_displays.json";
+
   /// The encoder to convert a Map<> to a json string with a nice indent
   final JsonEncoder jsonEncoder = const JsonEncoder.withIndent("  ");
 
@@ -95,6 +107,63 @@ class FilesService extends Service {
         rethrow;
       }
     }
+  }
+
+  /// Reads the rover view to ESP32 camera mappings.
+  ///
+  /// This is kept out of `settings.json` because it describes the hardware on
+  /// the rover, not a dashboard preference, and it must not be copied around
+  /// with view presets.
+  Future<Map<String, String>> readCameraBindings() async {
+    if (!cameraBindingsFile.existsSync()) return {};
+    try {
+      final Json json = jsonDecode(await cameraBindingsFile.readAsString());
+      return {
+        for (final entry in json.entries)
+          if (entry.value is String) entry.key: entry.value as String,
+      };
+    } catch (error) {
+      if (kDebugMode) {
+        print("Could not read camera bindings: $error");
+      }
+      return {};
+    }
+  }
+
+  /// Saves the rover view to ESP32 camera mappings.
+  Future<void> writeCameraBindings(Map<String, String> bindings) async {
+    await cameraBindingsFile.writeAsString(jsonEncoder.convert(bindings));
+  }
+
+  /// Reads how each camera's feed should be drawn, keyed by camera ID.
+  Future<Map<String, Esp32CameraDisplay>> readCameraDisplays() async {
+    if (!cameraDisplayFile.existsSync()) return {};
+    try {
+      final Json json = jsonDecode(await cameraDisplayFile.readAsString());
+      return {
+        for (final entry in json.entries)
+          if (entry.value is Map<String, dynamic>)
+            entry.key: Esp32CameraDisplay.fromJson(
+              entry.value as Map<String, dynamic>,
+            ),
+      };
+    } catch (error) {
+      if (kDebugMode) {
+        print("Could not read camera displays: $error");
+      }
+      return {};
+    }
+  }
+
+  /// Saves how each camera's feed should be drawn.
+  Future<void> writeCameraDisplays(
+    Map<String, Esp32CameraDisplay> displays,
+  ) async {
+    await cameraDisplayFile.writeAsString(
+      jsonEncoder.convert({
+        for (final entry in displays.entries) entry.key: entry.value.toJson(),
+      }),
+    );
   }
 
   /// Saves the current frame in the feed to the camera's output directory.

@@ -56,6 +56,9 @@ class DashboardSocket extends BurtSocket {
   /// Whether the socket should be sending data over UDP
   bool isEnabled = true;
 
+  /// Whether the socket is being reopened to throw away its pending messages.
+  bool _isClearing = false;
+
   /// Whether this socket has a stable connection to the [device].
   @override
   bool get isConnected => connectionStrength.value > 0;
@@ -90,8 +93,35 @@ class DashboardSocket extends BurtSocket {
 
   @override
   void send(List<int> data, {SocketInfo? destination}) {
-    if (!isEnabled) return;
+    if (!isEnabled || _isClearing) return;
     super.send(data, destination: destination);
+  }
+
+  @override
+  void sendMessage(Message message, {SocketInfo? destination}) {
+    // While the device is unreachable, only heartbeats are worth sending. Everything else
+    // is dropped instead of letting the socket queue it and deliver it all in a burst once
+    // the rover reconnects. Heartbeats must keep flowing so the socket notices it coming back.
+    if (message is! Connect && !isConnected) return;
+    super.sendMessage(message, destination: destination);
+  }
+
+  /// Drops any messages that are still waiting to be sent.
+  ///
+  /// The underlying UDP socket queues packets when the operating system cannot send them
+  /// right away and flushes that queue once the socket is writable again. If the [device]
+  /// disconnected in the meantime, those packets are stale and would arrive in a burst the
+  /// moment it reconnects. Reopening the socket throws the queue away; [destinations] are
+  /// kept (see [keepDestination]), so heartbeats keep going to the same address.
+  Future<void> discardPending() async {
+    if (!isEnabled || _isClearing) return;
+    _isClearing = true;
+    try {
+      await dispose();
+      await init();
+    } finally {
+      _isClearing = false;
+    }
   }
 
   /// Enables the socket, which will allow messages to be sent over UDP

@@ -10,6 +10,7 @@
 library models;
 
 import "src/models/model.dart";
+import "src/models/data/esp32_cameras.dart";
 import "src/models/data/logs.dart";
 import "src/models/data/home.dart";
 import "src/models/data/messages.dart";
@@ -23,6 +24,7 @@ import "src/models/rover/rover.dart";
 export "src/models/model.dart";
 
 // Data models
+export "src/models/data/esp32_cameras.dart";
 export "src/models/data/home.dart";
 export "src/models/data/logs.dart";
 export "src/models/data/messages.dart";
@@ -78,6 +80,9 @@ class Models extends Model {
 	/// The data model to provide video from the rover.
 	final video = VideoModel();
 
+	/// Tracks the ESP32 cameras discovered on the local network.
+	final cameras = Esp32CamerasModel();
+
 	/// Contains persistent data about the dashboard's current state.
 	final home = HomeModel();
 
@@ -109,6 +114,7 @@ class Models extends Model {
 		await home.init();
     await logs.init();
 		await video.init();
+		await cameras.init();
 		await rover.init();
 		await serial.init();
 		await sockets.init();
@@ -123,6 +129,7 @@ class Models extends Model {
 		settings.dispose();
 		home.dispose();
 		video.dispose();
+		cameras.dispose();
 		rover.dispose();
 		serial.dispose();
 		sockets.dispose();

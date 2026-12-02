@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:flutter/material.dart";
+import "package:flutter/foundation.dart";
 import "package:rover_dashboard/data.dart";
 import "package:rover_dashboard/models.dart";
 import "package:rover_dashboard/services.dart";
@@ -82,8 +82,62 @@ class VideoFeedModel {
     hasFrameStatus.value = frameNotifier.value != null && frameNotifier.value!.isNotEmpty;
   }
 
+  /// The ESP32 camera currently feeding this view, if one is mapped to it.
+  String? externalCameraId;
+
+  /// The name of the mapped ESP32 camera, shown in the feed header.
+  String? externalTitle;
+
+  /// Whether frames for this view come from a mapped ESP32 camera.
+  ///
+  /// The rover's own feed for this name is ignored while a mapping exists, and
+  /// the view does not need the rover's video program to be connected.
+  bool get isExternal => externalCameraId != null;
+
+  /// Switches this feed over to a mapped ESP32 camera.
+  void attachExternal({required String id, required String title}) {
+    externalCameraId = id;
+    externalTitle = title;
+    this.id = id;
+    details = CameraDetails(name: cameraName, status: CameraStatus.CAMERA_ENABLED);
+    status.value = CameraStatus.CAMERA_ENABLED;
+  }
+
+  /// Returns this feed to the rover's own camera.
+  void detachExternal() {
+    externalCameraId = null;
+    externalTitle = null;
+    frameCache = null;
+    hasFrameStatus.value = false;
+    details = CameraDetails(name: cameraName, status: CameraStatus.CAMERA_DISCONNECTED);
+    status.value = CameraStatus.CAMERA_DISCONNECTED;
+  }
+
+  /// Queues a frame from the mapped ESP32 camera.
+  ///
+  /// Frames are stored in [frameCache] and published by [updateFrame], so an
+  /// ESP32 feed is paced by the same timer as the rover's feeds.
+  void showExternalFrame(List<int> frame) {
+    if (details.status != CameraStatus.CAMERA_ENABLED) {
+      details = CameraDetails(name: cameraName, status: CameraStatus.CAMERA_ENABLED);
+      status.value = CameraStatus.CAMERA_ENABLED;
+    }
+    frameCache = frame;
+    _receivedFrames++;
+  }
+
+  /// Marks a mapped ESP32 camera as no longer sending frames.
+  void markExternalOffline() {
+    frameCache = null;
+    hasFrameStatus.value = false;
+    details = CameraDetails(name: cameraName, status: CameraStatus.CAMERA_DISCONNECTED);
+    status.value = CameraStatus.CAMERA_DISCONNECTED;
+  }
+
   /// Handles a new incoming [VideoData] packet
   void handleData(VideoData data) {
+    // A mapped ESP32 camera owns this view, so the rover's feed is ignored.
+    if (isExternal) return;
     if (data.details.name != cameraName) {
       return;
     }
@@ -116,10 +170,14 @@ class VideoModel extends Model {
 	Timer? frameUpdater;
 
 	/// A timer to update the FPS counter.
-	late final Timer fpsTimer;
-
-	/// The latest handshake received by the rover.
+	late final Timer fpsTimer;  /// The latest handshake received by the rover.
 	VideoCommand? _handshake;
+
+	/// The frame notifiers of the ESP32 cameras mapped to rover views.
+	final Map<CameraName, ValueListenable<List<int>?>> _externalFrames = {};
+
+	/// The listeners attached to [_externalFrames], so they can be removed.
+	final Map<CameraName, VoidCallback> _externalListeners = {};
 
 	@override
 	Future<void> init() async {
@@ -150,6 +208,12 @@ class VideoModel extends Model {
 	void dispose() {
 		frameUpdater?.cancel();
 		fpsTimer.cancel();
+		for (final entry in _externalFrames.entries) {
+			final listener = _externalListeners[entry.key];
+			if (listener != null) entry.value.removeListener(listener);
+		}
+		_externalFrames.clear();
+		_externalListeners.clear();
 		super.dispose();
 	}
 
@@ -185,6 +249,63 @@ class VideoModel extends Model {
     }
     feeds[newData.details.name]!.handleData(newData);
 	}
+
+  /// Routes a rover camera view to an ESP32 camera, or back to the rover.
+  ///
+  /// Passing no camera (or no frames) removes the mapping. Repeated calls with
+  /// the same camera and notifier are ignored, so this is safe to call whenever
+  /// the discovered cameras change.
+  void setExternalFeed(
+    CameraName name, {
+    String? cameraId,
+    String? title,
+    ValueListenable<List<int>?>? frames,
+    bool online = true,
+  }) {
+    final feed = feeds[name]!;
+    final unchanged = cameraId != null &&
+        frames != null &&
+        feed.externalCameraId == cameraId &&
+        identical(_externalFrames[name], frames);
+    if (unchanged) return;
+
+    final previousFrames = _externalFrames.remove(name);
+    final previousListener = _externalListeners.remove(name);
+    if (previousFrames != null && previousListener != null) {
+      previousFrames.removeListener(previousListener);
+    }
+
+    if (cameraId == null || frames == null) {
+      if (feed.isExternal) {
+        feed.detachExternal();
+        notifyListeners();
+      }
+      return;
+    }
+
+    feed.attachExternal(id: cameraId, title: title ?? cameraId);
+
+    // Only report the view as offline once this camera has actually sent a
+    // frame: a camera that is still connecting has no frame yet either, and it
+    // should read as "starting" rather than "offline".
+    var received = false;
+    void onFrame() {
+      final bytes = frames.value;
+      if (bytes == null || bytes.isEmpty) {
+        if (received) feed.markExternalOffline();
+        return;
+      }
+      received = true;
+      feed.showExternalFrame(bytes);
+    }
+
+    _externalFrames[name] = frames;
+    _externalListeners[name] = onFrame;
+    frames.addListener(onFrame);
+    if (!online) feed.markExternalOffline();
+    onFrame();
+    notifyListeners();
+  }
 
   /// Sends a command to the video program to take a screenshot
   /// onboard the video program

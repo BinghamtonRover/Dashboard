@@ -1,7 +1,8 @@
 import "dart:io";
 import "package:flutter/foundation.dart";
 import "package:flutter_sdl_gamepad/flutter_sdl_gamepad.dart" as sdl;
-import "package:sdl3/sdl3.dart" show SdlDynamicLibraryService;
+import "package:sdl3/sdl3.dart"
+  show SDL_HINT_JOYSTICK_MFI, SdlDynamicLibraryService, sdlSetHint;
 
 import "state.dart";
 import "gamepad.dart";
@@ -46,6 +47,16 @@ void registerSdlPath() {
   }
 }
 
+/// Makes SDL read gamepads through HIDAPI instead of the GameController framework.
+///
+/// macOS's GameController framework claims some Bluetooth pads -- the 8BitDo
+/// Ultimate 2C among them -- without exposing them as controllers, so SDL's
+/// GameController driver reports zero gamepads while HIDAPI finds the same pad
+/// immediately. The driver is chosen during init, so this must run first.
+void preferHidapiGamepads() {
+  if (Platform.isMacOS) sdlSetHint(SDL_HINT_JOYSTICK_MFI, "0");
+}
+
 /// Initializes the SDL libraries, returning whether they could be loaded.
 ///
 /// Loading fails when SDL3 cannot be found, which throws instead of returning
@@ -54,6 +65,7 @@ void registerSdlPath() {
 bool initSdl() {
   if (!isSdlSupported) return false;
   registerSdlPath();
+  preferHidapiGamepads();
   try {
     isSdlLoaded = sdl.SdlLibrary.init();
   } catch (error) {
@@ -61,6 +73,9 @@ bool initSdl() {
     // an [Exception], when the library cannot be loaded.
     debugPrint("Could not load SDL3, so gamepads are unavailable: $error");
     isSdlLoaded = false;
+  }
+  if (isSdlLoaded) {
+    debugPrint("SDL3 loaded, gamepads: ${sdl.SdlGamepad.getConnectedGamepadIds()}");
   }
   return isSdlLoaded;
 }

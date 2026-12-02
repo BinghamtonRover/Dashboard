@@ -46,6 +46,16 @@ class Controller extends Model {
   /// The current operating mode.
   OperatingMode get mode => controls.mode;
 
+  /// Whether the rover can currently receive the commands this controller sends.
+  ///
+  /// This is checked before reading the gamepad so the current inputs are frozen while the
+  /// rover is unreachable. Reconnecting resumes with the same throttle and wheel values that
+  /// were held before the disconnect; nothing is changed automatically in the meantime.
+  bool get canSend =>
+      models.sockets.data.isConnected ||
+      models.sockets.baseStation.isConnected ||
+      models.serial.hasDevice;
+
   /// Whether this controller is ready to use.
   bool get isConnected => gamepad.isConnected;
 
@@ -93,6 +103,7 @@ class Controller extends Model {
   Future<void> _update([_]) async {
     final state = gamepad.getState();
     if (!gamepad.isConnected || state == null) return;
+    if (!canSend) return;
     controls.updateState(state);
     final messages = controls.parseInputs(state);
     final outputMessages = <Message>[];

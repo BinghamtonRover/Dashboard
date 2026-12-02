@@ -435,7 +435,7 @@ class ThrottleEditor extends ReactiveWidget<ThrottleBuilder> {
         onPressed: !model.isValid || model.isLoading
             ? null
             : () async {
-                await model.save();
+                if (!await model.save()) return;
                 if (!context.mounted) return;
                 Navigator.of(context).pop();
               },

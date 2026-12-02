@@ -7,6 +7,7 @@
 library pages;
 
 export "src/pages/arm.dart";
+export "src/pages/cameras.dart";
 export "src/pages/drive.dart";
 export "src/pages/map.dart";
 export "src/pages/home.dart";
@@ -69,6 +70,9 @@ class Routes {
 
   /// The name of the AI assistant page.
   static const String aiAssistant = "AI Assistant";
+
+  /// The name of the ESP32 camera discovery page.
+  static const String cameras = "Cameras";
 
 	/// The name of the blank page.
 	static const String blank = "Remove View";

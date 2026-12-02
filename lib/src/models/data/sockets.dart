@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 
 import "package:burt_network/burt_network.dart";
@@ -174,6 +175,10 @@ class Sockets extends Model {
       severity: Severity.critical,
       text: "The ${device.humanName} has disconnected",
     );
+    // Throw away anything still waiting to be sent. Otherwise those stale messages would
+    // all be delivered at once when the device reconnects.
+    final socket = socketForDevice(device);
+    if (socket != null) unawaited(socket.discardPending());
     if (device == Device.SUBSYSTEMS) {
       models.rover.status.value = RoverStatus.DISCONNECTED;
     }

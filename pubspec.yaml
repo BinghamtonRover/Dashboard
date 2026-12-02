@@ -80,6 +80,8 @@ msix_config:
 # The following section is specific to Flutter packages.
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/camera_rcas.frag
   assets:
     - assets/
     - assets/rover.png

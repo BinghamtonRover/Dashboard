@@ -68,10 +68,13 @@ class DashboardView {
 
   /// An icon to indicate the status of the given camera.
   static Widget getCameraStatus(BuildContext context, CameraName name) {
-    if (!models.sockets.video.isConnected) {
+    final feed = models.video.feeds[name]!;
+    // A view fed by an ESP32 camera keeps working without the rover's video
+    // program, so the socket only matters for the rover's own feeds.
+    if (!feed.isExternal && !models.sockets.video.isConnected) {
       return Icon(Icons.signal_wifi_off, color: context.colorScheme.onSurface.withValues(alpha: 0.5));
     }
-    final status = models.video.feeds[name]!.details.status;
+    final status = feed.details.status;
     const size = 12.0;
     return switch (status) {
       CameraStatus.CAMERA_STATUS_UNDEFINED =>
@@ -124,6 +127,11 @@ class DashboardView {
       name: Routes.lidar,
       iconFunc: (context) => Icon(Icons.radar, color: context.colorScheme.onSurface.withValues(alpha: 0.5)),
       builder: (context, index) => LidarView(index: index),
+    ),
+    DashboardView(
+      name: Routes.cameras,
+      iconFunc: (context) => Icon(Icons.videocam, color: context.colorScheme.onSurface.withValues(alpha: 0.5)),
+      builder: (context, index) => CamerasPage(index: index),
     ),
     DashboardView(
       name: Routes.arm,
