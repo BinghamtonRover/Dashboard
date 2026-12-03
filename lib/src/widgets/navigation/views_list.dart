@@ -76,7 +76,7 @@ class ViewsList extends ReactiveWidget<ViewsSidebarModel> {
         children: [
           ReorderableListView(
             shrinkWrap: true,
-            onReorder: models.views.swapPresets,
+            onReorderItem: models.views.swapPresets,
             children: [
               for (final preset in models.views.presets) ListTile(
                 key: ValueKey(preset.name),

@@ -70,7 +70,7 @@ Widget _triggerWidget({
 }) {
 
     // Keep the fill between empty (0) and full (1)
-  final amount = (value ?? 0.0).clamp(0.0, 1.0).toDouble();
+  final amount = (value ?? 0.0).clamp(0.0, 1.0);
 
   return Positioned(
     // Center the rectangular meter around its assigned coordinate
@@ -108,8 +108,6 @@ Widget _buildGamepad(Controller model) {
 
     // Resize everything together to keep the indicators aligned
     child: FittedBox(
-      fit: BoxFit.contain,
-      alignment: Alignment.center,
 
       // Match the canvas to the image dimensions used by the coordinates
       child: SizedBox(

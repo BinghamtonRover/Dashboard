@@ -45,10 +45,10 @@ const Offset buttonA = Offset(889, 302);
 const Offset buttonB = Offset(969, 222);
 
 /// The position of the X button on the image.
-const Offset buttonX = Offset(809, 222);
+const Offset buttonX = Offset(810, 222);
 
 /// The position of the Y button on the image.
-const Offset buttonY = Offset(889, 142);
+const Offset buttonY = Offset(890, 142);
 
 /// The position of the left bumper/shoulder on the image.
 const Offset leftBumper = Offset(240, 40);
@@ -63,25 +63,25 @@ const Offset leftTrigger = Offset(40, 55);
 const Offset rightTrigger = Offset(1091, 55);
 
 /// The position of the select button on the image.
-const Offset select = Offset(420, 126);
+const Offset select = Offset(421, 126);
 
 /// The position of the start button on the image.
-const Offset start = Offset(713, 126);
+const Offset start = Offset(714, 126);
 
 /// The position of the up arrow button on the image.
-const Offset dPadUp = Offset(412, 345);
+const Offset dPadUp = Offset(413, 345);
 
 /// The position of the down arrow button on the image.
-const Offset dPadDown = Offset(412, 461);
+const Offset dPadDown = Offset(413, 461);
 
 /// The position of the left arrow button on the image.
-const Offset dPadLeft = Offset(350, 402);
+const Offset dPadLeft = Offset(351, 402);
 
 /// The position of the right arrow button on the image.
-const Offset dPadRight = Offset(472, 402);
+const Offset dPadRight = Offset(473, 402);
 
 /// The position of the left joystick on the image.
-const Offset leftStick = Offset(240, 222);
+const Offset leftStick = Offset(244, 222);
 
 /// The position of the right joystic on the image.
-const Offset rightStick = Offset(718, 402);
+const Offset rightStick = Offset(722, 402);
